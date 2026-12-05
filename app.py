@@ -1,185 +1,256 @@
-import os, json, urllib.request
-from datetime import datetime
+import os, threading, time, urllib.request
+from datetime import datetime, timezone
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-BOT_TOKEN = os.environ.get("BOT_TOKEN")
-CHAT_ID = "-1001226098245"
-DEVOTION_THREAD = 6736
-PRAYER_THREAD = 6761
 
+BOT_TOKEN      = os.environ.get("BOT_TOKEN")
+CHAT_ID        = "-1001226098245"
+DEVOTION_THREAD = 6736
+PRAYER_THREAD  = 6761
+
+# ── 13 Declarations ─────────────────────────────────────────────────────────
 DECLARATIONS = [
     {
-        "title": "I AM MORE THAN A CONQUEROR",
-        "body": "You were not created to be defeated. The same Christ who conquered death, hell, and the grave lives in you. Every challenge you face today is already under your feet — not because of your strength, but because of His. Walk as the conqueror you already are.",
-        "ref": "Romans 8:37",
-        "verse": "Nay, in all these things we are more than conquerors through him that loved us."
+        "title": "I Am the Righteousness of God",
+        "body": "God did not just forgive you. He made you righteous. You are not trying to become right with God; you already are, in Christ. Walk today as one who has been declared not guilty, made holy, and seated in heavenly places.",
+        "ref": "2 Corinthians 5:21",
     },
     {
-        "title": "NO WEAPON FORMED AGAINST ME SHALL PROSPER",
-        "body": "This is not a wish — it is a covenant promise. No plan of the enemy against your life, your family, your career, or your calling shall succeed. God has already ruled on the matter. What the enemy meant for evil, God has already turned for good. Rest in that verdict today.",
-        "ref": "Isaiah 54:17",
-        "verse": "No weapon that is formed against thee shall prosper."
+        "title": "The Kingdom of God Is Within Me",
+        "body": "You do not need to search far for the Kingdom. It rose inside you the moment Christ took residence in your heart. Walk today as a carrier of Heaven's culture, peace, and power.",
+        "ref": "Luke 17:21",
     },
     {
-        "title": "GOD HAS A PLAN FOR MY LIFE",
-        "body": "Before a single day of your life was written, God had already written every one of them. You are not an accident and your life is not without direction. Even in uncertainty, His plan remains good, purposeful, and unshakeable. Trust the Author of your story.",
-        "ref": "Jeremiah 29:11",
-        "verse": "For I know the plans I have for you — plans to prosper you and not to harm you."
+        "title": "I Am Healed by His Stripes",
+        "body": "Before you ever asked, healing was purchased. Every stripe Jesus took was a word spoken over your body: be whole. Receive that word today and refuse the voice of sickness.",
+        "ref": "Isaiah 53:5 / 1 Peter 2:24",
     },
     {
-        "title": "I CAN DO ALL THINGS THROUGH CHRIST",
-        "body": "This verse is not about pushing harder — it is about drawing deeper. You are not doing life by your own strength. Christ is your source. Every assignment He has called you to, He has already equipped you for. Step forward today knowing you are not alone.",
-        "ref": "Philippians 4:13",
-        "verse": "I can do all things through Christ which strengtheneth me."
+        "title": "I Have the Mind of Christ",
+        "body": "You are not confined to your own understanding. The very mind that created the universe has been given to you. Think today from that place. Let clarity, wisdom and revelation be your portion.",
+        "ref": "1 Corinthians 2:16",
     },
     {
-        "title": "I DWELL IN THE SECRET PLACE",
-        "body": "The secret place is not a location — it is a posture of the heart. When you begin your day in His presence, you carry that presence into every room you walk into. His shadow covers you: from fear, from danger, from the plans of the enemy. Dwell there, and nothing can touch what He covers.",
-        "ref": "Psalm 91:1",
-        "verse": "He that dwelleth in the secret place of the Most High shall abide under the shadow of the Almighty."
-    },
-    {
-        "title": "MY STRENGTH IS RENEWED DAILY",
-        "body": "Waiting on God is not passive — it is one of the most powerful acts of faith. When you choose stillness over striving, you position yourself to receive what only He can give. He renews what is depleted, restores what is weary, and lifts you to places your own effort never could. Be still and let Him fill you again.",
-        "ref": "Isaiah 40:31",
-        "verse": "They that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles."
-    },
-    {
-        "title": "THE KINGDOM OF GOD IS WITHIN ME",
-        "body": "The Kingdom is not something you are waiting for — it has already come and taken up residence inside you. Righteousness, peace, and joy in the Holy Spirit are your daily inheritance. You are a carrier of the Kingdom. Everywhere you go today, bring it.",
-        "ref": "Romans 14:17",
-        "verse": "The kingdom of God is not meat and drink; but righteousness, and peace, and joy in the Holy Ghost."
-    },
-    {
-        "title": "THE FIRE OF GOD BURNS IN ME",
-        "body": "God's Word does not sit quietly in a heart that receives it — it burns. It consumes compromise, burns off fear, and ignites purpose. If the fire feels low today, return to His Word. Read it, speak it, pray it. The fire is not gone — it just needs fresh fuel.",
-        "ref": "Jeremiah 23:29",
-        "verse": "Is not my word like as a fire? saith the Lord."
-    },
-    {
-        "title": "THE CHURCH SHALL PREVAIL",
-        "body": "Jesus did not say the gates of hell might not prevail — He said they shall not. The Church is not on the defensive; she is on the offensive. The Kingdom is advancing and no power in hell, no political system, no cultural tide can stop what God has ordained to prevail. Stand firm. The Church wins.",
-        "ref": "Matthew 16:18",
-        "verse": "Upon this rock I will build my church; and the gates of hell shall not prevail against it."
-    },
-    {
-        "title": "GREATER IS HE THAT IS IN ME",
-        "body": "Whatever you are facing today — the Spirit inside you is greater. Greater than your fears. Greater than the obstacles. Greater than what the enemy has assembled against you. You do not face anything today that the Greater One has not already overcome. Walk in that confidence.",
+        "title": "Greater Is He That Is in Me",
+        "body": "Whatever you face today is smaller than what lives inside you. The Spirit of the Living God is not in you to watch; He is in you to overcome. You are not outnumbered.",
         "ref": "1 John 4:4",
-        "verse": "Greater is he that is in you, than he that is in the world."
     },
     {
-        "title": "THE EARTH SHALL BE FILLED WITH HIS GLORY",
-        "body": "This is not a possibility — it is a prophecy. The earth will be full of the knowledge of His glory. You are part of how that happens. Through your prayer, your obedience, your witness. Every time you carry His presence into a room, His glory fills more of the earth. Do it today.",
-        "ref": "Habakkuk 2:14",
-        "verse": "The earth shall be filled with the knowledge of the glory of the Lord, as the waters cover the sea."
+        "title": "I Am an Ambassador of Heaven",
+        "body": "You were not sent here to fit in. You were sent here to represent another Kingdom. Every room you enter, every conversation you have, is an opportunity to carry the culture of Heaven into the earth.",
+        "ref": "2 Corinthians 5:20",
     },
     {
-        "title": "I AM COVERED BY THE BLOOD OF JESUS",
-        "body": "The blood of Jesus is not just a doctrine — it is your daily covering. It speaks on your behalf before the throne of God. It silences every accusation of the enemy. It opens doors that no human key can unlock. Plead it over your life today. Over your family. Over every assignment God has placed in your hands.",
-        "ref": "Revelation 12:11",
-        "verse": "They overcame him by the blood of the Lamb, and by the word of their testimony."
+        "title": "My God Supplies All My Needs",
+        "body": "God is not stingy with His children. He sees every gap, every lack, every concern, and He has already moved. Trust Him not because things look fine but because He is faithful even when they do not.",
+        "ref": "Philippians 4:19",
     },
     {
-        "title": "I AM FILLED WITH THE SPIRIT OF GOD",
-        "body": "The Spirit of God is not a feeling — He is a Person. When you declare that you are filled with the Spirit, you are aligning yourself with the truth of Ephesians 5:18. You are not asking for something you do not have. You are activating what already lives inside you.\n\nWalk today knowing that the same Spirit that raised Christ from the dead dwells in you. Let Him direct your words, your steps, and your decisions.",
-        "ref": "Ephesians 5:18",
-        "verse": "And do not be drunk with wine, in which is dissipation; but be filled with the Spirit."
+        "title": "I Am More Than a Conqueror",
+        "body": "Paul did not say you will conquer. He said you are more than a conqueror. The victory is not ahead of you; it is already beneath your feet. Walk in that authority today.",
+        "ref": "Romans 8:37",
+    },
+    {
+        "title": "No Weapon Formed Against Me Shall Prosper",
+        "body": "Weapons will form. That is not the promise. The promise is that none of them will prosper. Every plan the enemy has against you runs into a God who has already declared the verdict: not today.",
+        "ref": "Isaiah 54:17",
+    },
+    {
+        "title": "I Walk in Divine Favour",
+        "body": "Favour is not luck. It is the hand of God turning things in your direction before you even arrive. Go into today expecting doors to open, hearts to soften, and opportunities to appear.",
+        "ref": "Psalm 5:12",
+    },
+    {
+        "title": "I Am Filled with the Holy Spirit",
+        "body": "The same Spirit that raised Christ from the dead is living inside you. Not visiting. Living. That means resurrection power, wisdom, and comfort are always accessible. You are never running on empty.",
+        "ref": "Romans 8:11",
+    },
+    {
+        "title": "I Bear Much Fruit",
+        "body": "You were chosen and appointed to bear fruit that remains. Not seasonal fruit. Not occasional fruit. Lasting fruit. Everything you put your hands to in obedience to God is designed to produce a harvest.",
+        "ref": "John 15:16",
+    },
+    {
+        "title": "Christ in Me, the Hope of Glory",
+        "body": "The mystery that baffled generations has been revealed to you: Christ in you is the hope of glory. You are not hoping from a distance. Glory is already resident within you, waiting to be expressed.",
+        "ref": "Colossians 1:27",
     },
 ]
 
+# ── 15 Prayers (3 categories × 5 each) ──────────────────────────────────────
 PRAYERS = {
     "church": [
-        {"icon": "⛪", "title": "PRAYER FOR UNITY", "prayer": "Father, we cry out for the unity of Your Church. Remove every wall of division, denominational pride, and strife. Let us be one as You and the Father are one, so the world may believe. Knit our hearts together in love — the perfect bond of peace.", "scripture": "📖 John 17:21 · Colossians 3:14"},
-        {"icon": "🔥", "title": "PRAYER FOR REVIVAL", "prayer": "Lord, pour out Your Spirit upon Your Church! Awaken every sleeping saint. Restore the backslidden. Let this generation see the greatest move of God the earth has ever witnessed. Let Your glory fill every sanctuary as waters cover the sea.", "scripture": "📖 Habakkuk 2:14 · Acts 2:17"},
-        {"icon": "🛡️", "title": "PRAYER AGAINST FALSE DOCTRINE", "prayer": "Holy Spirit, guard Your Church from every spirit of deception, heresy, and compromise. Let the love of truth prevail. May Your people discern between what is holy and profane. Anchor every believer firmly to Your unchanging Word.", "scripture": "📖 2 Timothy 4:3 · John 16:13"},
-        {"icon": "🌍", "title": "PRAYER FOR THE GREAT COMMISSION", "prayer": "Father, set Your Church ablaze with missionary zeal. Let every believer walk in their calling to make disciples of all nations. Open doors no man can shut. Fund the harvest. Send labourers into every field. Let the ends of the earth hear of Your salvation.", "scripture": "📖 Matthew 28:19 · Isaiah 22:22"},
-        {"icon": "🕊️", "title": "PRAYER FOR THE PERSECUTED CHURCH", "prayer": "God of all comfort, stand with every believer suffering persecution for Your Name today. Strengthen them, sustain them, and let their testimony shake nations. Turn every prison into a prayer meeting and every trial into a testimony of Your faithfulness.", "scripture": "📖 Acts 16:25 · Romans 8:18"},
+        {
+            "title": "That the Church Would Walk in Unity",
+            "body": "Father, make Your Church one as You and Jesus are one. Remove every spirit of division, competition, and offence. Let believers across denominations recognise one another as family and work together for the advancement of Your Kingdom.",
+            "ref": "John 17:21",
+        },
+        {
+            "title": "That the Church Would Be a House of Prayer",
+            "body": "Lord, restore the culture of prayer to Your Church. Let altars be established, let intercession rise, and let no local assembly be content with business as usual. Make prayer the first instinct of every congregation.",
+            "ref": "Isaiah 56:7",
+        },
+        {
+            "title": "That the Church Would Walk in Purity",
+            "body": "Holy Spirit, sanctify Your Church. Root out compromise, remove what does not belong, and present the Bride of Christ blameless and without wrinkle. Let holiness be desired, not just demanded.",
+            "ref": "Ephesians 5:27",
+        },
+        {
+            "title": "That the Church Would Disciple the Nations",
+            "body": "Father, awaken the Church to her mandate. Let every believer see themselves as a disciple-maker. Let the Great Commission move from pulpit sermon to daily practice in homes, offices, and communities across the earth.",
+            "ref": "Matthew 28:19",
+        },
+        {
+            "title": "That the Church Would Demonstrate Kingdom Power",
+            "body": "Lord, let signs and wonders follow Your Church as they did in Acts. Let the sick be healed, the bound go free, and the lost encounter the living God through believers who dare to believe what they preach.",
+            "ref": "Mark 16:17-18",
+        },
     ],
     "ministers": [
-        {"icon": "✝️", "title": "PRAYER FOR FRESH ANOINTING", "prayer": "Lord Jesus, anoint every pastor, apostle, prophet, evangelist, and teacher with fresh fire. Let their words carry weight in the spirit. May their preaching not be in words of wisdom alone, but in demonstration of the Spirit and of power. Let signs and wonders follow.", "scripture": "📖 1 Corinthians 2:4 · Mark 16:17"},
-        {"icon": "💪", "title": "PRAYER FOR STRENGTH", "prayer": "Father, renew the strength of every minister who is weary. In seasons of discouragement, rejection, and fatigue — be their portion. Let them mount up with wings like eagles. Remind them that their labour in You is never in vain. You are their reward.", "scripture": "📖 Isaiah 40:31 · 1 Corinthians 15:58"},
-        {"icon": "🧭", "title": "PRAYER FOR INTEGRITY", "prayer": "Holy Spirit, keep every minister in a place of holiness and humility. Guard them from pride, the love of money, and moral failure. Let what they preach publicly match who they are privately. May they finish well and hear 'Well done, good and faithful servant.'", "scripture": "📖 1 Timothy 3:2 · Matthew 25:21"},
-        {"icon": "👨‍👩‍👧", "title": "PRAYER FOR MINISTERS' FAMILIES", "prayer": "Lord, protect and bless the families of every minister of the Gospel. Let their homes be sanctuaries of peace and love. Guard their children from the enemy. Strengthen their marriages. Let their households be living testimonies of Your grace, not casualties of ministry.", "scripture": "📖 Joshua 24:15 · Psalm 128:3"},
-        {"icon": "🌱", "title": "PRAYER FOR YOUNG MINISTERS", "prayer": "Father, raise up a generation of young ministers who will not compromise. Let no one despise their youth. Give them boldness, wisdom, and mentors who will pour into them. Let them carry the torch of the Gospel into every dark corner of this generation.", "scripture": "📖 1 Timothy 4:12 · Joel 2:28"},
+        {
+            "title": "For Pastors and Shepherds",
+            "body": "Father, strengthen every pastor carrying the weight of a congregation. Give them wisdom for the complicated, compassion for the broken, and courage to preach truth when it is unpopular. Let them not burn out before they see the harvest.",
+            "ref": "1 Peter 5:2-3",
+        },
+        {
+            "title": "For Evangelists and Missionaries",
+            "body": "Lord, go before every evangelist and missionary in the field. Open doors no man can shut, give them boldness in the face of hostility, and let the Gospel travel faster than opposition. Let every seed planted take root.",
+            "ref": "Romans 10:15",
+        },
+        {
+            "title": "For Prophets and Teachers",
+            "body": "Holy Spirit, guard the mouths of Your prophets and teachers. Let what they speak be what You are saying, not what the crowd wants to hear. Protect them from pride and from fear, and keep their hearts close to Yours.",
+            "ref": "2 Timothy 4:2",
+        },
+        {
+            "title": "For the Next Generation of Ministers",
+            "body": "Father, raise up the ministers the earth is waiting for. Find them in universities, in villages, in the unlikeliest places and call them out. Let no potential be buried because no one invested in it.",
+            "ref": "Isaiah 6:8",
+        },
+        {
+            "title": "For Ministers Facing Opposition",
+            "body": "Lord, stand with every minister facing persecution, false accusation, or spiritual attack. Let no assignment of the enemy succeed. Vindicate Your servants in Your time and let their faithfulness outlast every opposition.",
+            "ref": "2 Timothy 3:12",
+        },
     ],
     "believers": [
-        {"icon": "🌿", "title": "PRAYER FOR SPIRITUAL GROWTH", "prayer": "Father, cause every believer to grow in grace and knowledge of Jesus Christ. Stir a hunger for Your Word that cannot be satisfied by earthly things. Root them deep, establish them firm. May they not remain spiritual infants but grow into the full stature of Christ.", "scripture": "📖 Ephesians 4:15 · 2 Peter 3:18"},
-        {"icon": "⚔️", "title": "PRAYER FOR VICTORY", "prayer": "In the name of Jesus, we declare victory over every believer today! Break every chain of addiction, fear, shame, and oppression. Let them walk in the authority they have been given — trampling serpents and scorpions, and over all the power of the enemy. Greater is He that is in them!", "scripture": "📖 Luke 10:19 · 1 John 4:4"},
-        {"icon": "🕊️", "title": "PRAYER FOR PEACE AND PURPOSE", "prayer": "Lord, let Your peace — which surpasses all understanding — garrison the hearts and minds of every believer. In confusion and uncertainty, be their anchor. Reveal the plans You have for each one. Let them walk fully in their God-given purpose and Kingdom assignment.", "scripture": "📖 Philippians 4:7 · Jeremiah 29:11"},
-        {"icon": "💼", "title": "PRAYER FOR BELIEVERS IN THE MARKETPLACE", "prayer": "Father, anoint every believer in their workplace, business, and career. Let them be the head and not the tail. Give them wisdom, favour, and supernatural ideas. Let their light so shine before men in every boardroom, classroom, and marketplace that men may glorify You.", "scripture": "📖 Deuteronomy 28:13 · Matthew 5:16"},
-        {"icon": "❤️", "title": "PRAYER FOR PRODIGALS AND BACKSLIDERS", "prayer": "Father of mercies, today we stand in the gap for every prodigal son and daughter. Draw them back with cords of love. Let the memory of Your goodness arrest them. Remove every veil from their eyes. Let today be the day they arise and return to the Father's house.", "scripture": "📖 Luke 15:20 · Jeremiah 31:3"},
+        {
+            "title": "That Believers Would Know Their Identity",
+            "body": "Father, let every believer have a settled revelation of who they are in Christ. Remove every orphan mentality, every sense of unworthiness, every lie that says they do not belong. Let sons and daughters arise who know their Father.",
+            "ref": "Romans 8:14-16",
+        },
+        {
+            "title": "That Believers Would Stand Firm in Trials",
+            "body": "Lord, strengthen every believer walking through a difficult season. Let them not interpret hardship as abandonment. Give them the grace to hold on until the morning comes, and remind them that trials are not the end of the story.",
+            "ref": "James 1:2-4",
+        },
+        {
+            "title": "That Believers Would Walk in Generosity",
+            "body": "Father, break the spirit of lack-thinking over Your people. Let believers give freely, trust You as their source, and become channels of blessing in their communities. Let Kingdom economics replace the fear of not having enough.",
+            "ref": "2 Corinthians 9:7",
+        },
+        {
+            "title": "That Believers Would Be Salt and Light",
+            "body": "Lord, let Your people not retreat from the world but engage it with courage and love. Let believers be known in their workplaces, neighbourhoods, and families as people who carry something different, something better.",
+            "ref": "Matthew 5:13-14",
+        },
+        {
+            "title": "That Believers Would Hunger for the Word",
+            "body": "Holy Spirit, create an appetite for Scripture in every believer. Let reading the Word move from obligation to delight. Let revelation come as they read, and let that revelation change how they live every single day.",
+            "ref": "Psalm 119:105",
+        },
     ],
 }
 
+# ── Helpers ──────────────────────────────────────────────────────────────────
 def ordinal(n):
     if 11 <= (n % 100) <= 13:
         return f"{n}th"
-    return f"{n}{['th','st','nd','rd','th','th','th','th','th','th'][n % 10]}"
+    return f"{n}{['th','st','nd','rd','th'][min(n % 10, 4)]}"
 
 def date_label():
-    now = datetime.utcnow()
-    months = ["January","February","March","April","May","June","July","August","September","October","November","December"]
-    return f"{ordinal(now.day)} {months[now.month - 1]}", now.day
+    now = datetime.now(timezone.utc)
+    day_of_year = now.timetuple().tm_yday   # 1-365, never repeats within a year
+    label = f"{ordinal(now.day)} {now.strftime('%B %Y')}"
+    return label, day_of_year
 
 def send_telegram(text, thread_id):
-    payload = json.dumps({
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    payload = {
         "chat_id": CHAT_ID,
+        "message_thread_id": thread_id,
         "text": text,
-        "message_thread_id": thread_id
-    }).encode()
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-        data=payload,
-        headers={"Content-Type": "application/json"}
-    )
-    resp = urllib.request.urlopen(req, timeout=15)
-    return json.loads(resp.read())
+        "parse_mode": "HTML",
+    }
+    data = __import__("json").dumps(payload).encode()
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+# ── Routes ───────────────────────────────────────────────────────────────────
+@app.route("/")
+def index():
+    return "Kingdom Relay is running."
 
 @app.route("/devotion", methods=["POST"])
 def devotion():
-    label, day = date_label()
-    d = DECLARATIONS[(day - 1) % 13]
-    msg = (
-        f"🔥 WE PRAY DAILY · {label}\n\n"
-        f"✨ {d['title']}\n\n"
-        f"{d['body']}\n\n"
-        f"📖 {d['ref']} — \"{d['verse']}\"\n\n"
-        f"Declare this over your life today.\n\n"
-        f"@kingdomaddicts | t.me/kingdomaddicts\n\n"
-        f"#KingdomAddicts #DailyDeclaration #Scripture #WePrayDaily"
-    )
-    result = send_telegram(msg, DEVOTION_THREAD)
-    return jsonify(result)
+    try:
+        label, day = date_label()
+        d = DECLARATIONS[(day - 1) % len(DECLARATIONS)]
+        msg = (
+            f"<b>KINGDOM ADDICTS DAILY DECLARATION</b>\n"
+            f"<i>{label}</i>\n\n"
+            f"<b>{d['title'].upper()}</b>\n\n"
+            f"{d['body']}\n\n"
+            f"<i>{d['ref']}</i>\n\n"
+            f"Declare this boldly today. The Word of God in your mouth is as powerful as the Word of God in His mouth.\n\n"
+            f"#KingdomAddicts #DailyDeclaration"
+        )
+        send_telegram(msg, DEVOTION_THREAD)
+        return jsonify({"ok": True, "day": day, "title": d["title"]})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 @app.route("/prayer", methods=["POST"])
 def prayer():
-    label, day = date_label()
-    cats = ["church", "ministers", "believers"]
-    cat = cats[day % 3]
-    idx = ((day - 1) // 3) % 5
-    p = PRAYERS[cat][idx]
-    msg = (
-        f"🔥 WE PRAY DAILY · {label}\n\n"
-        f"{p['icon']} {p['title']}\n\n"
-        f"{p['prayer']}\n\n"
-        f"{p['scripture']}\n\n"
-        f"@kingdomaddicts | t.me/kingdomaddicts\n\n"
-        f"#KingdomAddicts #WePrayDaily #DailyPrayer #BodyOfChrist #TheKingdomComes"
-    )
-    result = send_telegram(msg, PRAYER_THREAD)
-    return jsonify(result)
+    try:
+        label, day = date_label()
+        cats = ["church", "ministers", "believers"]
+        cat = cats[day % 3]
+        idx = ((day - 1) // 3) % 5
+        p = PRAYERS[cat][idx]
+        cat_labels = {
+            "church": "Praying for the Church",
+            "ministers": "Praying for Ministers",
+            "believers": "Praying for Believers",
+        }
+        msg = (
+            f"<b>KINGDOM ADDICTS PRAYER</b>\n"
+            f"<i>{label}</i>\n\n"
+            f"<b>{cat_labels[cat].upper()}</b>\n\n"
+            f"<b>{p['title']}</b>\n\n"
+            f"{p['body']}\n\n"
+            f"<i>{p['ref']}</i>\n\n"
+            f"Pray this with faith. Heaven hears, and Heaven moves.\n\n"
+            f"#KingdomAddicts #DailyPrayer"
+        )
+        send_telegram(msg, PRAYER_THREAD)
+        return jsonify({"ok": True, "day": day, "category": cat, "title": p["title"]})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
-@app.route("/send", methods=["POST"])
-def send():
-    data = request.get_json()
-    result = send_telegram(data["text"], data["message_thread_id"])
-    return jsonify(result)
+# ── Keep-alive (prevents Render free-tier cold starts) ───────────────────────
+def keep_alive():
+    time.sleep(60)
+    while True:
+        try:
+            urllib.request.urlopen("https://kingdom-relay-gduj.onrender.com/", timeout=10)
+        except Exception:
+            pass
+        time.sleep(600)
 
-@app.route("/")
-def health():
-    return "OK"
+threading.Thread(target=keep_alive, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
